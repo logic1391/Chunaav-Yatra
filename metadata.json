@@ -1,0 +1,8 @@
+{
+  "name": "चुनाव Yatra",
+  "description": "",
+  "requestFramePermissions": [
+    "geolocation"
+  ],
+  "majorCapabilities": []
+}
