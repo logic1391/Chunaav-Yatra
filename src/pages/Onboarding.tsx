@@ -45,7 +45,7 @@ export const LoginView = () => {
               <input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="Priya Sharma"
+                placeholder="Your full name"
                 autoComplete="name"
                 className={inputClass + ' pl-12'}
               />

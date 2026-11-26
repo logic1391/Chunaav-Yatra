@@ -1,6 +1,6 @@
 {
   "name": "चुनाव Yatra",
-  "description": "",
+  "description": "Civic companion for Indian voters: election countdown and checklist, roadmap, polling-station map, manifesto comparison and a non-partisan Gemini-powered assistant.",
   "requestFramePermissions": [
     "geolocation"
   ],

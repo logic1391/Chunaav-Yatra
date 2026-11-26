@@ -194,7 +194,7 @@ export const ProfileView = () => {
           <form onSubmit={addHistory} className="flex flex-col sm:flex-row gap-2 mb-4">
             <input
               className={inputClass + ' py-2'}
-              placeholder="Election (e.g. Assembly election)"
+              placeholder="Election name"
               value={newEntry.election}
               onChange={(e) => setNewEntry((x) => ({ ...x, election: e.target.value }))}
               aria-label="Election name"
