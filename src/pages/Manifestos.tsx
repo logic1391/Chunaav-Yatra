@@ -49,7 +49,7 @@ export const ManifestosView = () => {
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="bg-transparent outline-none w-full placeholder:text-slate-400"
+            className="bg-transparent outline-none w-full placeholder:text-slate-500"
             placeholder="Search parties or policies…"
             aria-label="Search parties or policies"
           />
@@ -60,15 +60,15 @@ export const ManifestosView = () => {
           )}
         </div>
 
-        <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Filter by topic">
-          <span className="text-12 font-bold uppercase tracking-widest text-slate-500 self-center mr-1">Topic:</span>
+        <div className="mt-4 -mx-4 px-4 sm:mx-0 sm:px-0 flex gap-2 overflow-x-auto sm:flex-wrap pb-1 [scrollbar-width:none]" role="group" aria-label="Filter by topic">
+          <span className="shrink-0 text-12 font-bold uppercase tracking-widest text-slate-600 self-center mr-1">Topic</span>
           {[null, ...TOPICS].map((t) => (
             <button
               key={t ?? 'all'}
               onClick={() => setTopic(t)}
               aria-pressed={topic === t}
               className={cn(
-                'px-3 py-1.5 rounded-full text-12 font-bold uppercase tracking-wider transition-all',
+                'shrink-0 px-3 py-2 rounded-full text-12 font-bold uppercase tracking-wider transition-all',
                 topic === t ? 'bg-primary text-white shadow' : 'glass-chip text-slate-700 hover:bg-white/60',
               )}
             >
@@ -82,11 +82,13 @@ export const ManifestosView = () => {
         {parties.map((party) => {
           const selected = compare.includes(party.id);
           return (
-            <GlassPanel key={party.id} className="p-6 sm:p-8 flex flex-col relative">
-              <div className={cn('absolute top-0 left-0 w-1 h-full', party.accent)} />
+            <GlassPanel key={party.id} className={cn("p-6 sm:p-8 flex flex-col relative transition-shadow", selected && "ring-2 ring-tertiary/50 shadow-lg")}>
               <div className="flex justify-between items-start mb-4 gap-2">
                 <div>
-                  <span className={cn('text-12 font-bold px-3 py-1 rounded-full uppercase', party.tagColor)}>{party.tag}</span>
+                  <span className={cn('inline-flex items-center gap-1.5 text-12 font-bold px-3 py-1 rounded-full uppercase', party.tagColor)}>
+                    <span aria-hidden className={cn('w-2 h-2 rounded-full', party.accent)} />
+                    {party.tag}
+                  </span>
                   <h3 className="text-24 sm:text-32 font-bold mt-3">{party.name}</h3>
                 </div>
                 <label className="flex items-center gap-2 text-12 font-bold uppercase text-slate-600 cursor-pointer select-none">
@@ -137,14 +139,15 @@ export const ManifestosView = () => {
       </div>
 
       {compare.length > 0 && (
-        <div className="fixed bottom-24 left-4 right-24 z-40 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 sm:w-[min(36rem,calc(100%-12rem))]">
+        <div className="fixed bottom-[10.5rem] left-4 right-4 z-40 sm:bottom-24 md:bottom-8 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 sm:w-[min(36rem,calc(100%-12rem))]">
           <GlassPanel variant="heavy" className="px-4 py-3 rounded-full shadow-2xl flex items-center gap-3">
             <Columns3 className="w-5 h-5 text-primary shrink-0" />
-            <span className="text-sm font-semibold flex-1 truncate">
-              {compared.map((p) => p.name).join(' vs ')}
-              {compare.length < 2 && ' — pick one more'}
+            <span className="text-sm font-semibold flex-1 min-w-0 truncate" aria-live="polite">
+              <span className="sm:hidden">{compare.length} selected</span>
+              <span className="hidden sm:inline">{compared.map((p) => p.name).join(' vs ')}</span>
+              {compare.length < 2 && <span className="text-slate-600 font-normal"> · pick one more</span>}
             </span>
-            <button onClick={() => setCompare([])} className="text-xs text-slate-500 font-semibold">
+            <button onClick={() => setCompare([])} className="px-2 py-2 text-xs text-slate-600 font-semibold">
               Clear
             </button>
             <button
@@ -152,14 +155,33 @@ export const ManifestosView = () => {
               disabled={compare.length < 2}
               className="px-4 py-2 rounded-full bg-gradient-to-r from-primary to-tertiary text-white text-sm font-bold disabled:opacity-50"
             >
-              Compare
+              Compare now
             </button>
           </GlassPanel>
         </div>
       )}
 
       <Modal open={showCompare} onClose={() => setShowCompare(false)} title="Side-by-side comparison" wide>
-        <div className="overflow-x-auto">
+        {/* Phones: one block per topic, parties stacked */}
+        <div className="sm:hidden space-y-5">
+          {(topic ? [topic] : TOPICS).map((t) => (
+            <section key={t}>
+              <h3 className="text-12 font-bold uppercase tracking-wider text-slate-600 mb-2">{t}</h3>
+              <ul className="space-y-2">
+                {compared.map((p) => (
+                  <li key={p.id} className="p-3 rounded-lg bg-white/70 border border-slate-200/70">
+                    <p className="flex items-center gap-2 font-semibold text-slate-900">
+                      <span aria-hidden className={cn('w-2 h-2 rounded-full', p.accent)} />
+                      {p.name}
+                    </p>
+                    <p className="text-sm text-slate-700 mt-1">{p.positions[t]}</p>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+        <div className="hidden sm:block overflow-x-auto">
           <table className="w-full text-sm border-separate border-spacing-0">
             <thead>
               <tr>

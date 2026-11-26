@@ -52,12 +52,35 @@
    cp .env.example .env
    ```
 
+   Set `GEMINI_API_KEY` to enable AI answers in the assistant. Without it the app still works and the assistant falls back to built-in answers.
+
 4. **Run the Development Server:**
    ```bash
    npm run dev
    ```
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+
+### Scripts
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Express server (`server.ts`) with Vite middleware and the `/api` routes |
+| `npm run dev:client` | Vite only (no API; the assistant runs in offline mode) |
+| `npm run build` | Production build into `dist/` |
+| `npm start` | Serve `dist/` plus the API in production mode |
+| `npm run lint` | Type-check with `tsc --noEmit` |
+
+### Architecture
+
+- `server.ts`: Express. `GET /api/health` reports whether AI is configured; `POST /api/chat` streams Gemini replies. The Gemini key stays on the server (input length limits and a per-IP rate limit included).
+- `src/pages/`: one file per screen (onboarding, dashboard, roadmap, guide, map, manifestos, profile, assistant + voice).
+- `src/lib/store.tsx`: profile, checklist and settings, saved in the browser's localStorage only. There are no server accounts.
+- `src/data/sample.ts`: illustrative data, see below.
+
+### About the data
+
+चुनाव Yatra is an informational demo and is not affiliated with the Election Commission of India. The parties in the Manifesto Explorer are **fictional**, the polling stations and wait times on the map are **simulated**, and the roadmap dates are **estimated** from the polling date you set in your profile. Each of these is labelled in the UI. For real information use [voters.eci.gov.in](https://voters.eci.gov.in), [electoralsearch.eci.gov.in](https://electoralsearch.eci.gov.in) or the voter helpline 1950.
 
 ---
 
@@ -69,6 +92,7 @@ Open [http://localhost:3000](http://localhost:3000) with your browser to see the
 - **Icons**: Lucide React
 - **Routing**: React Router 7
 - **Bundler**: Vite
+- **Server**: Express + `@google/genai` (Gemini)
 
 ---
 

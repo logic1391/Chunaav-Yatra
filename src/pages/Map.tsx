@@ -111,10 +111,26 @@ export const MapView = () => {
 
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
         <GlassPanel className="lg:col-span-3 h-[45vh] lg:h-[560px] relative">
+          {/* Shown underneath the map while it loads, or if the tile service is unreachable. */}
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-6 text-center text-slate-600">
+            <MapPin className="w-8 h-8 text-primary animate-pulse" />
+            <p className="font-semibold">Loading map…</p>
+            <p className="text-sm">
+              Map not showing?{' '}
+              <a
+                className="text-primary font-semibold underline"
+                target="_blank"
+                rel="noreferrer"
+                href={`https://www.openstreetmap.org/?mlat=${selected?.lat ?? center.lat}&mlon=${selected?.lng ?? center.lng}#map=15/${selected?.lat ?? center.lat}/${selected?.lng ?? center.lng}`}
+              >
+                Open it on OpenStreetMap
+              </a>
+            </p>
+          </div>
           <iframe
             title="Map of polling stations"
             src={mapSrc}
-            className="absolute inset-0 w-full h-full border-0"
+            className="absolute inset-0 w-full h-full border-0 bg-transparent"
             loading="lazy"
           />
         </GlassPanel>
@@ -125,7 +141,7 @@ export const MapView = () => {
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              className="bg-transparent outline-none w-full placeholder:text-slate-400"
+              className="bg-transparent outline-none w-full placeholder:text-slate-500"
               placeholder="Search stations…"
               aria-label="Search stations"
             />

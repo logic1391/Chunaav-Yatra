@@ -18,7 +18,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { GlassPanel } from '../components/ui';
-import { GEMINI_MODEL, hasApiKey, useAssistant, type Message } from '../lib/assistant';
+import { useAssistant, type Message } from '../lib/assistant';
 import { cn } from '../lib/utils';
 
 /** Minimal formatter: keeps line breaks, renders **bold** and bare URLs as links. */
@@ -41,29 +41,40 @@ function RichText({ text }: { text: string }) {
   );
 }
 
-const StatusPill = () => (
-  <div
-    className="px-3 py-1 rounded-full bg-white/50 flex items-center gap-2"
-    title={hasApiKey ? `Model: ${GEMINI_MODEL}` : 'Set GEMINI_API_KEY to enable AI answers'}
-  >
-    <span className={cn('w-2 h-2 rounded-full', hasApiKey ? 'bg-green-500 animate-pulse' : 'bg-amber-500')} />
-    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-700">
-      {hasApiKey ? 'Gemini powered' : 'Offline mode'}
-    </span>
-  </div>
-);
+const StatusPill = () => {
+  const { status, model } = useAssistant();
+  const label = status === 'online' ? 'Gemini powered' : status === 'checking' ? 'Connecting…' : 'Offline mode';
+  return (
+    <div
+      className="px-3 py-1 rounded-full bg-white/60 flex items-center gap-2"
+      title={status === 'online' ? `Model: ${model}` : 'Set GEMINI_API_KEY on the server to enable AI answers'}
+    >
+      <span
+        className={cn(
+          'w-2 h-2 rounded-full',
+          status === 'online' ? 'bg-green-500' : status === 'checking' ? 'bg-slate-400 animate-pulse' : 'bg-amber-500',
+        )}
+      />
+      <span className="hidden sm:inline text-[11px] font-bold uppercase tracking-wider text-slate-700">{label}</span>
+      <span className="sr-only sm:hidden">{label}</span>
+    </div>
+  );
+};
 
-const OfflineBanner = () =>
-  hasApiKey ? null : (
-    <div className="w-full mb-6 p-4 rounded-lg bg-amber-50/90 border border-amber-200 text-amber-900 text-sm flex gap-3">
-      <AlertTriangle className="w-5 h-5 shrink-0" />
+const OfflineBanner = () => {
+  const { status } = useAssistant();
+  if (status !== 'offline') return null;
+  return (
+    <div role="status" className="w-full mb-6 p-4 rounded-lg bg-amber-50/90 border border-amber-200 text-amber-900 text-sm flex gap-3">
+      <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" />
       <p>
-        AI answers are disabled because no <code className="font-mono">GEMINI_API_KEY</code> is configured. Add it to a{' '}
-        <code className="font-mono">.env</code> file (see <code className="font-mono">.env.example</code>) and restart the dev
-        server. Until then the assistant replies with a small set of built-in answers.
+        <strong>AI answers are off.</strong> The server has no <code className="font-mono">GEMINI_API_KEY</code> (or the app
+        is running without its server). Add the key to <code className="font-mono">.env</code> and start the app with{' '}
+        <code className="font-mono">npm run dev</code>. Until then you&apos;ll get built-in answers to common questions.
       </p>
     </div>
   );
+};
 
 const Header = ({ title, right }: { title: string; right?: React.ReactNode }) => (
   <header className="fixed top-0 w-full z-50 glass-panel shadow-sm rounded-none">
@@ -118,7 +129,7 @@ const QUICK = [
 ];
 
 export const AssistantView = () => {
-  const { messages, busy, send, reset } = useAssistant();
+  const { messages, busy, send, reset, status } = useAssistant();
   const [input, setInput] = useState('');
   const endRef = useRef<HTMLDivElement>(null);
 
@@ -162,10 +173,10 @@ export const AssistantView = () => {
                 key={q.label}
                 onClick={() => void send(q.prompt)}
                 disabled={busy}
-                className="glass-chip p-5 rounded-lg flex flex-col items-center gap-3 hover:bg-white/60 text-center"
+                className="glass-chip p-3 sm:p-5 rounded-lg flex sm:flex-col items-center gap-3 hover:bg-white/60 text-left sm:text-center"
               >
-                <div className="w-12 h-12 rounded-full bg-tertiary/10 flex items-center justify-center text-tertiary">
-                  <q.icon className="w-6 h-6" />
+                <div className="w-10 h-10 sm:w-12 sm:h-12 shrink-0 rounded-full bg-tertiary/10 flex items-center justify-center text-tertiary">
+                  <q.icon className="w-5 h-5 sm:w-6 sm:h-6" />
                 </div>
                 <span className="font-semibold text-slate-900">{q.label}</span>
               </button>
@@ -175,7 +186,7 @@ export const AssistantView = () => {
 
         <div className="mt-10 flex items-center justify-center gap-2 text-[11px] text-slate-500">
           <Lock className="w-3 h-3" />
-          Conversations are not saved. {hasApiKey ? 'Messages are sent to Google Gemini to generate replies.' : ''} The
+          Conversations are not saved. {status === 'online' ? 'Messages are sent to Google Gemini to generate replies.' : ''} The
           assistant is non-partisan and may make mistakes; verify with eci.gov.in.
         </div>
         <div ref={endRef} />
@@ -192,7 +203,7 @@ export const AssistantView = () => {
               onChange={(e) => setInput(e.target.value)}
               placeholder="Type a question…"
               aria-label="Your question"
-              className="flex-grow bg-transparent outline-none px-2 py-2 text-on-surface placeholder:text-slate-400 min-w-0"
+              className="flex-grow bg-transparent outline-none px-2 py-2 text-on-surface placeholder:text-slate-500 min-w-0"
             />
             <button
               type="submit"
@@ -315,16 +326,16 @@ export const VoiceAssistantView = () => {
         }
       />
 
-      <main className="flex-grow pt-24 pb-56 px-4 sm:px-6 flex flex-col items-center justify-center max-w-3xl mx-auto w-full">
+      <main className="flex-grow pt-24 pb-6 px-4 sm:px-6 flex flex-col items-center justify-center max-w-3xl mx-auto w-full">
         <OfflineBanner />
-        <div className="relative w-[200px] h-[200px] flex items-center justify-center mb-8">
+        <div className="relative w-[140px] h-[140px] sm:w-[200px] sm:h-[200px] flex items-center justify-center mb-6 sm:mb-8">
           <div className="absolute inset-0 border-2 border-white/40 rounded-full animate-[spin_4s_linear_infinite] scale-125 opacity-30" />
           <motion.div
             animate={listening || busy ? { scale: [1, 1.4, 1], opacity: [0.9, 0.4, 0.9] } : { scale: 1, opacity: 0.7 }}
             transition={{ duration: 1.6, repeat: Infinity, ease: 'easeInOut' }}
-            className="w-28 h-28 bg-gradient-to-br from-tertiary to-primary rounded-full blur-[10px] shadow-[0_0_60px_rgba(123,65,180,0.4)]"
+            className="w-20 h-20 sm:w-28 sm:h-28 bg-gradient-to-br from-tertiary to-primary rounded-full blur-[10px] shadow-[0_0_60px_rgba(123,65,180,0.4)]"
           />
-          <div className="absolute w-20 h-20 bg-white/80 rounded-full blur-[2px]" />
+          <div className="absolute w-14 h-14 sm:w-20 sm:h-20 bg-white/80 rounded-full blur-[2px]" />
         </div>
 
         <div className="text-center w-full" aria-live="polite">
@@ -361,7 +372,7 @@ export const VoiceAssistantView = () => {
         {error && <p className="mt-6 text-sm text-error">{error}</p>}
       </main>
 
-      <div className="fixed bottom-0 left-0 w-full p-8 z-50">
+      <div className="w-full px-8 pt-2 pb-8">
         <div className="max-w-md mx-auto flex flex-col items-center gap-3">
           {Recognition ? (
             <>

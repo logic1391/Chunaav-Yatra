@@ -1,28 +1,16 @@
-import React, { createContext, useCallback, useContext, useRef, useState } from 'react';
-import type { Chat } from '@google/genai';
-import { OFFICIAL_LINKS, PARTIES } from '../data/sample';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { OFFICIAL_LINKS } from '../data/sample';
 
 /**
- * चुनाव Assistant: chat backed by Gemini via @google/genai.
+ * चुनाव Assistant client.
  *
- * The key comes from GEMINI_API_KEY (see .env.example); vite.config.ts injects
- * it as process.env.GEMINI_API_KEY at build time. When it is missing the
- * assistant falls back to a small offline FAQ and says so in the UI.
+ * Replies come from the app server (server.ts), which proxies Google Gemini and
+ * keeps GEMINI_API_KEY on the server. If the server has no key, or the app is
+ * served statically without the server, the assistant falls back to a small
+ * built-in FAQ and the UI says so.
  */
 
-export const GEMINI_MODEL = 'gemini-2.5-flash';
-
-const rawKey = process.env.GEMINI_API_KEY;
-export const API_KEY = rawKey && rawKey !== 'MY_GEMINI_API_KEY' && rawKey !== 'undefined' ? rawKey : '';
-export const hasApiKey = API_KEY.length > 0;
-
-const SYSTEM_PROMPT = `You are "चुनाव Assistant", a friendly, strictly non-partisan civic helper inside the चुनाव Yatra app for Indian voters.
-- Help with voter registration (Form 6 for new voters, Form 8 for corrections/shifting), checking the electoral roll, finding a polling station, what ID to carry, and how polling day works (EVM, VVPAT).
-- Point users to official sources: ${OFFICIAL_LINKS.voterPortal}, ${OFFICIAL_LINKS.electoralSearch}, ${OFFICIAL_LINKS.eci} and the voter helpline ${OFFICIAL_LINKS.helpline}.
-- Never tell the user whom to vote for and never rank parties or candidates. When asked about parties, describe positions neutrally.
-- The parties shown in the app's Manifesto Explorer (${PARTIES.map((p) => p.name).join(', ')}) are FICTIONAL sample parties used for demonstration; say so if asked about them.
-- Do not invent specific dates, deadlines or statistics. If you are not sure of a current date or rule, say so and refer to the Election Commission of India.
-- Reply in the user's language (English, Hindi or Hinglish). Keep answers short, use simple steps or bullet points.`;
+export type AiStatus = 'checking' | 'online' | 'offline';
 
 export interface Message {
   id: string;
@@ -76,6 +64,8 @@ const GREETING: Message = {
 interface Ctx {
   messages: Message[];
   busy: boolean;
+  status: AiStatus;
+  model: string | null;
   send: (text: string) => Promise<string>;
   reset: () => void;
 }
@@ -88,64 +78,83 @@ const nextId = () => `m${Date.now()}-${uid++}`;
 export function AssistantProvider({ children }: { children: React.ReactNode }) {
   const [messages, setMessages] = useState<Message[]>([GREETING]);
   const [busy, setBusy] = useState(false);
-  const chatRef = useRef<Chat | null>(null);
+  const [status, setStatus] = useState<AiStatus>('checking');
+  const [model, setModel] = useState<string | null>(null);
+  const historyRef = useRef<{ role: 'user' | 'model'; text: string }[]>([]);
 
-  const getChat = async () => {
-    if (!chatRef.current) {
-      // Loaded on demand so the SDK isn't part of the initial bundle.
-      const { GoogleGenAI } = await import('@google/genai');
-      const ai = new GoogleGenAI({ apiKey: API_KEY });
-      chatRef.current = ai.chats.create({
-        model: GEMINI_MODEL,
-        config: { systemInstruction: SYSTEM_PROMPT },
-      });
-    }
-    return chatRef.current;
-  };
-
-  const send = useCallback(async (text: string) => {
-    const q = text.trim();
-    if (!q) return '';
-    const userMsg: Message = { id: nextId(), role: 'user', text: q };
-    const replyId = nextId();
-
-    if (!hasApiKey) {
-      const answer = offlineAnswer(q);
-      setMessages((m) => [...m, userMsg, { id: replyId, role: 'model', text: answer, offline: true }]);
-      return answer;
-    }
-
-    setMessages((m) => [...m, userMsg, { id: replyId, role: 'model', text: '' }]);
-    setBusy(true);
-    let full = '';
-    try {
-      const stream = await (await getChat()).sendMessageStream({ message: q });
-      for await (const chunk of stream) {
-        full += chunk.text ?? '';
-        const snapshot = full;
-        setMessages((m) => m.map((msg) => (msg.id === replyId ? { ...msg, text: snapshot } : msg)));
-      }
-      if (!full) throw new Error('Empty response');
-      return full;
-    } catch (err) {
-      console.error('Gemini request failed', err);
-      const fallback = `Sorry, I couldn't reach the AI service right now. Here's an offline answer instead:\n\n${offlineAnswer(q)}`;
-      setMessages((m) =>
-        m.map((msg) => (msg.id === replyId ? { ...msg, text: fallback, offline: true, error: true } : msg)),
-      );
-      chatRef.current = null;
-      return fallback;
-    } finally {
-      setBusy(false);
-    }
+  useEffect(() => {
+    const ctrl = new AbortController();
+    fetch('/api/health', { signal: ctrl.signal })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((d: { ai?: boolean; model?: string | null }) => {
+        setStatus(d.ai ? 'online' : 'offline');
+        setModel(d.model ?? null);
+      })
+      .catch(() => !ctrl.signal.aborted && setStatus('offline'));
+    return () => ctrl.abort();
   }, []);
 
+  const send = useCallback(
+    async (text: string) => {
+      const q = text.trim();
+      if (!q) return '';
+      const userMsg: Message = { id: nextId(), role: 'user', text: q };
+      const replyId = nextId();
+
+      if (status !== 'online') {
+        const answer = offlineAnswer(q);
+        setMessages((m) => [...m, userMsg, { id: replyId, role: 'model', text: answer, offline: true }]);
+        return answer;
+      }
+
+      setMessages((m) => [...m, userMsg, { id: replyId, role: 'model', text: '' }]);
+      setBusy(true);
+      let full = '';
+      try {
+        const res = await fetch('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: q, history: historyRef.current }),
+        });
+        if (!res.ok || !res.body) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error((err as { error?: string }).error || `HTTP ${res.status}`);
+        }
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          full += decoder.decode(value, { stream: true });
+          const snapshot = full;
+          setMessages((m) => m.map((msg) => (msg.id === replyId ? { ...msg, text: snapshot } : msg)));
+        }
+        if (!full.trim()) throw new Error('Empty response');
+        historyRef.current = [...historyRef.current, { role: 'user' as const, text: q }, { role: 'model' as const, text: full }].slice(-20);
+        return full;
+      } catch (err) {
+        console.error('Assistant request failed', err);
+        const reason = err instanceof Error && err.message.startsWith('Too many') ? err.message : "I couldn't reach the AI service right now.";
+        const fallback = `${reason} Here's a built-in answer instead:\n\n${offlineAnswer(q)}`;
+        setMessages((m) =>
+          m.map((msg) => (msg.id === replyId ? { ...msg, text: fallback, offline: true, error: true } : msg)),
+        );
+        return fallback;
+      } finally {
+        setBusy(false);
+      }
+    },
+    [status],
+  );
+
   const reset = useCallback(() => {
-    chatRef.current = null;
+    historyRef.current = [];
     setMessages([GREETING]);
   }, []);
 
-  return <AssistantContext.Provider value={{ messages, busy, send, reset }}>{children}</AssistantContext.Provider>;
+  return (
+    <AssistantContext.Provider value={{ messages, busy, status, model, send, reset }}>{children}</AssistantContext.Provider>
+  );
 }
 
 export function useAssistant() {

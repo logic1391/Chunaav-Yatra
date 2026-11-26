@@ -33,7 +33,7 @@ const STATUS_LABEL: Record<RegistrationStatus, { title: string; chip: string; to
   registered: { title: 'Voter Status: Registered', chip: 'Enrolled', tone: 'bg-emerald-100/70 text-emerald-700' },
   applied: { title: 'Voter Status: Application submitted', chip: 'Pending', tone: 'bg-blue-100/70 text-blue-700' },
   'not-registered': { title: 'Voter Status: Not registered', chip: 'Action needed', tone: 'bg-amber-100/70 text-amber-800' },
-  unknown: { title: 'Voter Status: Not set', chip: 'Tell us', tone: 'bg-slate-100/80 text-slate-600' },
+  unknown: { title: 'Voter Status: Not set', chip: 'Not set', tone: 'bg-slate-100/80 text-slate-700' },
 };
 
 export const DashboardView = () => {
@@ -68,6 +68,14 @@ export const DashboardView = () => {
               Polling day: {formatDay(parseDay(profile.electionDate))}
             </p>
           </div>
+          {(profile.registration === 'unknown' || profile.registration === 'not-registered') && (
+            <p className="mt-4 text-slate-700">
+              {profile.registration === 'unknown' ? 'Tell us whether you are enrolled so we can tailor your checklist. ' : 'You can apply online with Form 6. '}
+              <Link to="/guide" className="font-semibold text-tertiary underline">
+                Open the registration guide
+              </Link>
+            </p>
+          )}
           <div className="mt-8 flex flex-wrap gap-3">
             <button
               onClick={() => setShowId(true)}
@@ -181,20 +189,17 @@ export const DashboardView = () => {
             <MapPin className="w-7 h-7" />
           </div>
           <div className="flex-1">
-            <div className="flex items-center gap-2 mb-1">
-              <p className="text-12 font-bold text-pink-600 uppercase tracking-wider">Your Polling Station</p>
+            <div className="flex flex-wrap items-center gap-2 mb-1">
+              <h3 className="text-24 font-bold text-slate-900">Your polling station</h3>
               {station && <SampleBadge />}
             </div>
             {station ? (
-              <>
-                <h3 className="text-24 font-bold text-slate-900">{station.name}</h3>
-                <p className="text-slate-600">{station.address}. Directions are ready in the Map tab.</p>
-              </>
+              <p className="text-slate-700">
+                <strong className="font-semibold text-slate-900">{station.name}</strong>, {station.address}. Directions are
+                ready in the Map tab.
+              </p>
             ) : (
-              <>
-                <h3 className="text-24 font-bold text-slate-900">Not selected yet</h3>
-                <p className="text-slate-600">Open the Map to choose your polling station and get directions.</p>
-              </>
+              <p className="text-slate-700">Not chosen yet. Open the map to pick your station and get directions.</p>
             )}
           </div>
           <Link

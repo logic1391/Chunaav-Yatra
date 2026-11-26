@@ -3,9 +3,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { AppProvider, useApp } from './lib/store';
 import { AssistantProvider } from './lib/assistant';
 import { LoginView, VerificationView } from './pages/Onboarding';
@@ -47,8 +47,26 @@ const Landing = () => {
   );
 };
 
+const TITLES: Record<string, string> = {
+  '/': 'Sign in',
+  '/verification': 'Age check',
+  '/dashboard': 'Dashboard',
+  '/assistant': 'Assistant',
+  '/voice': 'Voice assistant',
+  '/guide': 'Registration guide',
+  '/map': 'Polling stations',
+  '/profile': 'Profile',
+  '/roadmap': 'Election roadmap',
+  '/manifestos': 'Manifesto explorer',
+};
+
 const AnimatedRoutes = () => {
   const location = useLocation();
+  useEffect(() => {
+    const t = TITLES[location.pathname];
+    document.title = t ? `${t} · चुनाव Yatra` : 'चुनाव Yatra';
+    window.scrollTo(0, 0);
+  }, [location.pathname]);
   return (
     <AnimatePresence mode="wait">
       <Routes location={location} key={location.pathname}>
@@ -72,9 +90,11 @@ export default function App() {
   return (
     <AppProvider>
       <AssistantProvider>
-        <BrowserRouter>
-          <AnimatedRoutes />
-        </BrowserRouter>
+        <MotionConfig reducedMotion="user">
+          <BrowserRouter>
+            <AnimatedRoutes />
+          </BrowserRouter>
+        </MotionConfig>
       </AssistantProvider>
     </AppProvider>
   );

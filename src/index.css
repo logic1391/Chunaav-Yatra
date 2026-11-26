@@ -88,3 +88,44 @@
     @apply bg-white/30 backdrop-blur-[10px] border border-white/40 transition-all;
   }
 }
+
+/* Browser surfaces themed from the palette */
+@layer base {
+  ::selection {
+    background: color-mix(in oklab, var(--color-tertiary) 25%, white);
+    color: var(--color-on-surface);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-tertiary);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  input::placeholder {
+    color: #64748b; /* slate-500: 4.5:1 on the light glass inputs */
+  }
+  input[type='checkbox'],
+  input[type='date'] {
+    accent-color: var(--color-tertiary);
+  }
+  a {
+    text-underline-offset: 3px;
+  }
+  .tabular-nums,
+  time {
+    font-variant-numeric: tabular-nums;
+  }
+  html {
+    scrollbar-color: color-mix(in oklab, var(--color-primary) 45%, transparent) transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

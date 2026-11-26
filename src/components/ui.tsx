@@ -58,21 +58,6 @@ export const Avatar = ({ size = 40, className }: { size?: number; className?: st
   );
 };
 
-export const Navbar = ({ title = 'चुनाव Yatra', right }: { title?: string; right?: React.ReactNode }) => (
-  <nav className="fixed top-0 w-full z-50 bg-white/70 backdrop-blur-[25px] border-b border-white/40 shadow-sm h-16 flex items-center justify-between px-4 sm:px-8">
-    <Link to="/dashboard" className="flex items-center gap-3">
-      <Shield className="w-6 h-6 text-pink-500" />
-      <span className="text-xl font-bold text-slate-900 tracking-tight">{title}</span>
-    </Link>
-    <div className="flex items-center gap-3">
-      {right}
-      <Link to="/profile" aria-label="Profile">
-        <Avatar />
-      </Link>
-    </div>
-  </nav>
-);
-
 const TABS = [
   { name: 'Home', icon: LayoutDashboard, path: '/dashboard' },
   { name: 'Roadmap', icon: RouteIcon, path: '/roadmap' },
@@ -81,8 +66,41 @@ const TABS = [
   { name: 'Manifestos', icon: BookOpen, path: '/manifestos' },
 ];
 
+export const Navbar = ({ title = 'चुनाव Yatra', right }: { title?: string; right?: React.ReactNode }) => (
+  <header className="fixed top-0 w-full z-50 bg-white/70 backdrop-blur-[25px] border-b border-white/40 shadow-sm h-16 flex items-center justify-between px-4 sm:px-8">
+    <Link to="/dashboard" className="flex items-center gap-3">
+      <Shield className="w-6 h-6 text-pink-500" />
+      <span className="text-xl font-bold text-slate-900 tracking-tight">{title}</span>
+    </Link>
+    <nav className="hidden md:flex items-center gap-1" aria-label="Main">
+      {TABS.map((t) => (
+        <NavLink
+          key={t.path}
+          to={t.path}
+          className={({ isActive }) =>
+            cn(
+              'flex items-center gap-2 rounded-full px-3 py-2 text-sm font-semibold transition-colors',
+              isActive ? 'bg-pink-100/70 text-pink-700' : 'text-slate-600 hover:text-slate-900 hover:bg-white/60',
+            )
+          }
+        >
+          <t.icon className="w-4 h-4" />
+          {t.name}
+        </NavLink>
+      ))}
+    </nav>
+    <div className="flex items-center gap-3">
+      {right}
+      <Link to="/profile" aria-label="Profile">
+        <Avatar />
+      </Link>
+    </div>
+  </header>
+);
+
+
 export const BottomNav = () => (
-  <nav className="fixed bottom-0 w-full z-50 rounded-t-[32px] bg-white/80 backdrop-blur-[25px] border-t border-white/40 h-20 flex justify-around items-center px-2 sm:px-6 pb-2">
+  <nav aria-label="Main" className="md:hidden fixed bottom-0 w-full z-50 rounded-t-[32px] bg-white/80 backdrop-blur-[25px] border-t border-white/40 h-20 flex justify-around items-center px-2 sm:px-6 pb-2">
     {TABS.map((t) => (
       <NavLink
         key={t.path}
@@ -113,12 +131,12 @@ export const AppShell = ({
 }) => (
   <div className="flex flex-col min-h-screen">
     <Navbar title={title} />
-    <main className={cn('flex-grow pt-24 pb-32 px-4 sm:px-6 max-w-6xl mx-auto w-full', className)}>{children}</main>
+    <main className={cn('flex-grow pt-24 pb-32 md:pb-16 px-4 sm:px-6 max-w-6xl mx-auto w-full', className)}>{children}</main>
     <BottomNav />
     <Link
       to="/assistant"
       aria-label="Open चुनाव Assistant"
-      className="fixed bottom-24 right-6 z-40 w-14 h-14 bg-gradient-to-br from-primary to-tertiary text-white rounded-full shadow-lg flex items-center justify-center hover:scale-105 transition-transform"
+      className="fixed bottom-24 md:bottom-8 right-6 z-40 w-14 h-14 bg-gradient-to-br from-primary to-tertiary text-white rounded-full shadow-lg flex items-center justify-center hover:scale-105 transition-transform"
     >
       <MessageSquare className="w-6 h-6" />
     </Link>
